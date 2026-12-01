@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'menu_screen.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'order_plan_screen.dart';
+import 'view_savedorders_screen.dart';
 
 void main() {
   runApp(const MyApp());
@@ -78,7 +79,14 @@ class MyHomePage extends StatelessWidget {
               ),
               const SizedBox(height: 20),
               ElevatedButton.icon(
-                onPressed: () {},
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const ViewSavedOrdersScreen(),
+                    ),
+                  );
+                },
                 icon: const Icon(Icons.receipt_long),
                 label: const Text('View Order Plans'),
               ),

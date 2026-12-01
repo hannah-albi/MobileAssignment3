@@ -98,6 +98,43 @@ class DatabaseHelper {
     });
   }
 
+  //getting all of the user's previously saved orders
+  //by descending date
+  Future<List<Map<String, dynamic>>> getOrders() async {
+    final db = await database;
+    return await db.query(
+      'orderTarget',
+      orderBy: 'date DESC, id DESC',
+    );
+  }
+
+  //getting all orders saved for a specific date
+  Future<List<Map<String, dynamic>>> getOrdersByDate(
+      String date,
+      ) async {
+    final db = await database;
+
+    return await db.query(
+      'orderTarget',
+      where: 'date = ?',
+      whereArgs: [date],
+      orderBy: 'id DESC',
+    );
+  }
+
+  //getting all the menu items on the order
+  Future<List<Map<String, dynamic>>> getOrderMenuItems(
+      int orderID,
+      ) async {
+    final db = await database;
+
+    return await db.query(
+      'fullOrder',
+      where: 'orderID = ?',
+      whereArgs: [orderID],
+    );
+  }
+
   //populating the menu table with 20 food items
   Future<void> seededMenu(Database db) async {
     final menuItems = [
