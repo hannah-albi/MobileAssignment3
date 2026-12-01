@@ -1,0 +1,104 @@
+import 'package:sqflite/sqflite.dart';
+import 'package:path/path.dart';
+
+class DatabaseHelper {
+  static Database? _database;
+
+
+  //getting the database or if one does not exist yet
+  //initializing a new database
+  Future<Database> get database async {
+    if (_database != null) {
+      return _database!;
+    }
+
+    _database = await initializeDatabase();
+    return _database!;
+  }
+
+  //initializing the SQLite database
+  Future<Database> initializeDatabase() async {
+    String databasePath = await getDatabasesPath();
+    String path = join(databasePath, 'McDonalds.db');
+
+    return await openDatabase(
+      path, version: 1, onCreate: createDatabase, onConfigure: (db) async {
+      await db.execute('PRAGMA foreign_keys = ON');
+    },);
+  }
+
+  //creating the three DB tables when first initialized
+  Future<void> createDatabase(Database db, int version) async {
+    //table for the 20 items
+    await db.execute('''
+    CREATE TABLE menu (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    price REAL NOT NULL CHECK (price >= 0)
+    ) 
+    ''');
+
+    //table for user order targets
+    await db.execute('''
+    CREATE TABLE orderTarget (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,
+    targetCost REAL NOT NULL CHECK (targetCost >= 0)
+    )
+    ''');
+
+    //table for the user's full order
+    await db.execute('''
+    CREATE TABLE fullOrder (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    orderID INTEGER NOT NULL,
+    itemID INTEGER,
+    itemName TEXT NOT NULL,
+    itemCost REAL NOT NULL CHECK (itemCost >= 0),
+    FOREIGN KEY (orderID) REFERENCES orderTarget(id) ON DELETE CASCADE,
+    FOREIGN KEY (itemID) REFERENCES menu(id) ON DELETE SET NULL
+    )
+    ''');
+
+    //to only populate the menu table once when DB is first created
+    await seededMenu(db);
+
+  }
+
+  //retrieving all food items from the menu table
+  Future<List<Map<String, dynamic>>> getMenuItems() async {
+    final db = await database;
+    return await db.query('menu');
+  }
+
+  //populating the menu table with 20 food items
+  Future<void> seededMenu(Database db) async {
+    final menuItems = [
+      {'name': 'Big Mac', 'price': 7.99},
+      {'name': 'McCrispy', 'price': 8.49},
+      {'name': 'Medium Fries', 'price': 4.99},
+      {'name': 'Bacon & Egg McMuffin', 'price': 5.99},
+      {'name': 'Junior Chicken', 'price': 4.49},
+      {'name': 'Small Coffee', 'price': 1.05},
+      {'name': 'McDouble', 'price': 4.99},
+      {'name': 'Hotcakes', 'price': 5.49},
+      {'name': 'Oreo McFlurry', 'price': 5.99},
+      {'name': 'Quarter Pounder with Cheese', 'price': 8.49},
+      {'name': 'Hash Brown', 'price': 2.29},
+      {'name': 'McChicken', 'price': 7.49},
+      {'name': 'Sausage & Egg McGriddles', 'price': 6.49},
+      {'name': 'Apple Pie', 'price': 1.99},
+      {'name': '10-piece Chicken McNuggets', 'price': 9.99},
+      {'name': 'Cheeseburger', 'price': 4.29},
+      {'name': 'Large Fries', 'price': 5.79},
+      {'name': 'Filet-O-Fish', 'price': 7.49},
+      {'name': 'Sausage McMuffin', 'price': 4.49},
+      {'name': 'Vanilla Cone', 'price': 1.99},
+    ];
+
+    //adding each menu item to the menu table
+    for (final item in menuItems) {
+      await db.insert('menu', item);
+    }
+  }
+}
