@@ -71,6 +71,33 @@ class DatabaseHelper {
     return await db.query('menu');
   }
 
+  //saving user order plan with selected menu items
+  Future<int> savedOrder(
+      String date,
+      double targetCost,
+      List<Map<String, dynamic>> selectedMenuItems,
+      ) async {
+    final db = await database;
+
+    return await db.transaction((txn) async {
+      //adding the user's selected date and target cost for order
+      final orderID = await txn.insert('orderTarget', {
+        'date': date,
+        'targetCost' : targetCost,
+      });
+      //adding the order's selected menu items
+      for(final item in selectedMenuItems){
+        await txn.insert('fullOrder', {
+          'orderID' : orderID,
+          'itemID' : item['id'],
+          'itemName' : item['name'],
+          'itemCost' : item['price'],
+        });
+      }
+      return orderID;
+    });
+  }
+
   //populating the menu table with 20 food items
   Future<void> seededMenu(Database db) async {
     final menuItems = [

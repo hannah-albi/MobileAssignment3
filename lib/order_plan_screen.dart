@@ -14,6 +14,7 @@ class _OrderPlanScreenState extends State<OrderPlanScreen>{
   DateTime? selectedDate;
   List<Map<String, dynamic>> menuItems = [];
   bool isLoading = true;
+  bool isSaving = false;
   Set<int> selectedItems = {};
 
   @override
@@ -114,6 +115,65 @@ class _OrderPlanScreenState extends State<OrderPlanScreen>{
     }
   }
 
+  //saving the user's order plan
+  Future<void> saveOrder() async {
+    if(isSaving) return;
+    String? errorMessage;
+    if(getOrderBudget() <= 0){
+      errorMessage = 'Please enter a valid budget';
+    }else if (selectedDate == null){
+      errorMessage = 'Please select an order date';
+    }else if (selectedItems.isEmpty){
+      errorMessage = 'Please select at least one menu item';
+    }else if (remainingBudget() < 0){
+      errorMessage = 'Order total exceeds your set budget';
+    }
+
+    if(errorMessage != null){
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(errorMessage)),
+      );
+      return;
+    }
+
+    //getting selected menu items
+    final selectedMenuItems = menuItems.where((item){
+      return selectedItems.contains(item['id']);
+    }).toList();
+
+    //fixing the date's formatting for the SQLite database
+    final String date = selectedDate!.toIso8601String().split('T')[0];
+    setState(() {
+      isSaving = true;
+    });
+
+    try{
+      await dbHelper.savedOrder(date, getOrderBudget(), selectedMenuItems);
+      if(!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Order plans successfully saved!')
+          ),
+      );
+
+      Navigator.pop(context);
+
+    }catch (e){
+      if(!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Cannot save order plan'),
+        ),
+      );
+    }finally{
+      if(mounted){
+        setState(() {
+          isSaving = false;
+        });
+      }
+    }
+  }
+
   @override
   void dispose() {
     budgetController.dispose();
@@ -125,6 +185,17 @@ class _OrderPlanScreenState extends State<OrderPlanScreen>{
     return Scaffold(
       appBar: AppBar(
         title: const Text('Start Order Plan'),
+      ),
+      //button to save user's order plan to SQLite database
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(15),
+          child: ElevatedButton.icon(
+            onPressed: isSaving ? null : saveOrder,
+            icon: const Icon(Icons.save_outlined),
+            label: Text(isSaving ? 'Saving order...' : 'Save Order Plan'),
+          ),
+        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
