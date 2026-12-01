@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'menu_screen.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'order_plan_screen.dart';
 
 void main() {
   runApp(const MyApp());
@@ -64,7 +65,14 @@ class MyHomePage extends StatelessWidget {
               ),
               const SizedBox(height: 40),
               ElevatedButton.icon(
-                onPressed: () {},
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (context) => const OrderPlanScreen(),
+                    ),
+                  );
+                },
                 icon: const Icon(Icons.shopping_bag_outlined),
                 label: const Text('Start Order Plan'),
               ),
