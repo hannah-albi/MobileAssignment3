@@ -135,6 +135,44 @@ class DatabaseHelper {
     );
   }
 
+  //adding a new item to the menu
+  Future<int> addMenuItem(String name, double price) async {
+    final db = await database;
+    return await db.insert('menu', {
+      'name': name,
+      'price': price,
+    });
+  }
+
+  //editing an existing menu item
+  Future<int> editMenuItem(
+      int itemID,
+      String name,
+      double price,
+      ) async {
+    final db = await database;
+
+    return await db.update(
+      'menu',
+        { 'name' : name,
+          'price' : price,
+
+        },
+      where: 'id = ?',
+      whereArgs: [itemID],
+    );
+  }
+
+  //deleting a menu item
+  Future<int> deleteMenuItem(int itemID) async {
+    final db = await database;
+    return await db.delete(
+      'menu',
+      where: 'id = ?',
+      whereArgs: [itemID],
+    );
+  }
+
   //populating the menu table with 20 food items
   Future<void> seededMenu(Database db) async {
     final menuItems = [
