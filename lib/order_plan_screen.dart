@@ -1,8 +1,15 @@
 import 'package:flutter/material.dart';
 import 'database_helper.dart';
 
-class OrderPlanScreen extends StatefulWidget{
-  const OrderPlanScreen({super.key});
+class OrderPlanScreen extends StatefulWidget {
+  final Map<String, dynamic>? existingOrder;
+  final List<Map<String, dynamic>> existingOrderItems;
+
+  const OrderPlanScreen({
+    super.key,
+    this.existingOrder,
+    this.existingOrderItems = const [],
+  });
 
   @override
   State<OrderPlanScreen> createState() => _OrderPlanScreenState();
@@ -16,41 +23,91 @@ class _OrderPlanScreenState extends State<OrderPlanScreen>{
   bool isLoading = true;
   bool isSaving = false;
   Set<int> selectedItems = {};
+  bool get isEditing => widget.existingOrder != null;
 
   @override
   void initState() {
     super.initState();
+
+    //prepopulating the saved order's budget and date
+    if (isEditing) {
+      final order = widget.existingOrder!;
+
+      budgetController.text =
+          (order['targetCost'] as num).toStringAsFixed(2);
+
+      selectedDate = DateTime.parse(order['date']);
+    }
+
     loadMenu();
   }
 
   //getting the menu items from the SQLite database
   Future<void> loadMenu() async {
-    try{
+    try {
       final items = await dbHelper.getMenuItems();
+
       if (!mounted) return;
+
+      //getting the IDs of previously selected menu items
+      final savedItemIDs = widget.existingOrderItems
+          .map((item) => item['itemID'])
+          .whereType<int>()
+          .toSet();
+
       setState(() {
         menuItems = items;
+
+        if (isEditing) {
+          selectedItems = items
+              .where((item) => savedItemIDs.contains(item['id']))
+              .map((item) => item['id'] as int)
+              .toSet();
+        }
+
         isLoading = false;
       });
+
+      //informing the user if saved items are no longer available
+      if (isEditing &&
+          selectedItems.length < widget.existingOrderItems.length) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Some previously selected items are no longer available',
+            ),
+          ),
+        );
+      }
+
     } catch (e) {
       if (!mounted) return;
+
       setState(() {
         isLoading = false;
       });
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Unable to load menu items')
+          content: Text('Unable to load menu items'),
         ),
       );
     }
   }
 
   //getting user budget
-  double getOrderBudget(){
-    final budget = double.tryParse(budgetController.text);
-    if(budget == null || !budget.isFinite || budget < 0){
+  double getOrderBudget() {
+    final String input = budgetController.text.trim();
+    final budget = double.tryParse(input);
+
+    if (budget == null || !budget.isFinite || budget < 0) {
       return 0.0;
     }
+
+    if (!RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(input)) {
+      return 0.0;
+    }
+
     return budget;
   }
 
@@ -147,17 +204,39 @@ class _OrderPlanScreenState extends State<OrderPlanScreen>{
       isSaving = true;
     });
 
-    try{
-      await dbHelper.savedOrder(date, getOrderBudget(), selectedMenuItems);
-      if(!mounted) return;
+    try {
+      if (isEditing) {
+        //updating an existing order plan
+        await dbHelper.updateSavedOrder(
+          widget.existingOrder!['id'] as int,
+          date,
+          getOrderBudget(),
+          selectedMenuItems,
+        );
+      } else {
+        //saving a new order plan
+        await dbHelper.savedOrder(
+          date,
+          getOrderBudget(),
+          selectedMenuItems,
+        );
+      }
+
+      if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Order plans successfully saved!')
+        SnackBar(
+          content: Text(
+            isEditing
+                ? 'Order plan successfully updated!'
+                : 'Order plan successfully saved!',
           ),
+        ),
       );
 
-      Navigator.pop(context);
+      Navigator.pop(context, true);
 
-    }catch (e){
+    } catch (e) {
       if(!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -184,16 +263,24 @@ class _OrderPlanScreenState extends State<OrderPlanScreen>{
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Start Order Plan'),
+        title: Text(
+          isEditing ? 'Edit Order Plan' : 'Start Order Plan',
+        ),
       ),
       //button to save user's order plan to SQLite database
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(15),
           child: ElevatedButton.icon(
-            onPressed: isSaving ? null : saveOrder,
+            onPressed: (isSaving || isLoading) ? null : saveOrder,
             icon: const Icon(Icons.save_outlined),
-            label: Text(isSaving ? 'Saving order...' : 'Save Order Plan'),
+            label: Text(
+              isSaving
+                  ? 'Saving order...'
+                  : isEditing
+                  ? 'Save Changes'
+                  : 'Save Order Plan',
+            ),
           ),
         ),
       ),
@@ -202,6 +289,17 @@ class _OrderPlanScreenState extends State<OrderPlanScreen>{
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+
+            //informing the user about changes to menu items
+            if (isEditing) ...[
+              const Text(
+                'Editing this order uses current menu names and prices. '
+                    'Unavailable items will be removed when changes are saved.',
+                style: TextStyle(fontSize: 14),
+              ),
+              const SizedBox(height: 15),
+            ],
+
             const Text(
               'Enter your order budget',
               style: TextStyle(

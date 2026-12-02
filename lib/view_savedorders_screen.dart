@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'database_helper.dart';
+import 'order_plan_screen.dart';
 
 class ViewSavedOrdersScreen extends StatefulWidget{
   const ViewSavedOrdersScreen({super.key});
@@ -116,6 +117,92 @@ class _ViewSavedOrdersScreenState extends State<ViewSavedOrdersScreen>{
     await loadOrders();
   }
 
+  //opening an existing order plan for editing
+  Future<void> editOrder(Map<String, dynamic> order) async {
+    final int orderID = order['id'] as int;
+
+    final bool? updated = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => OrderPlanScreen(
+          existingOrder: order,
+          existingOrderItems: orderMenuItems[orderID] ?? [],
+        ),
+      ),
+    );
+
+    if (!mounted) return;
+
+    //refreshing the saved orders after a successful update
+    if (updated == true) {
+      await showAllOrders();
+    }
+  }
+
+  //deleting an existing order plan with user confirmation
+  Future<void> deleteOrder(Map<String, dynamic> order) async {
+    final int orderID = order['id'] as int;
+
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Delete Order Plan'),
+          content: Text(
+            'Please confirm if you wish to delete Order #$orderID?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              child: const Text(
+                'Delete',
+                style: TextStyle(color: Colors.red),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    try {
+      final deletedRows = await dbHelper.deleteSavedOrder(orderID);
+
+      if (deletedRows == 0) {
+        throw StateError('Order plan not found');
+      }
+
+      if (!mounted) return;
+
+      await showAllOrders();
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Order plan successfully deleted!'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Cannot delete order plan'),
+        ),
+      );
+    }
+  }
+
   //displaying user's saved info for each order
   Widget assembleOrderPreview(Map<String, dynamic> order){
     final int orderID = order['id'] as int;
@@ -131,6 +218,8 @@ class _ViewSavedOrdersScreenState extends State<ViewSavedOrdersScreen>{
       margin: const EdgeInsets.symmetric(vertical: 5),
       child: ExpansionTile(
           key: ValueKey(orderID),
+          iconColor: const Color(0xFFDA291C),
+          collapsedIconColor: const Color(0xFFDA291C),
           title: Text(
             'Order #$orderID',
             style: const TextStyle(
@@ -160,12 +249,18 @@ class _ViewSavedOrdersScreenState extends State<ViewSavedOrdersScreen>{
           ],
         ),
         children: [
-          const Divider(),
-          const Text (
+          const Divider(
+            color: Color(0xFFDA291C),
+            thickness: 1,
+            indent: 15,
+            endIndent: 15,
+          ),
+          const Text(
             'Selected Menu Items',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
+              color: Color(0xFFDA291C),
             ),
           ),
           ...items.map((items){
@@ -176,11 +271,45 @@ class _ViewSavedOrdersScreenState extends State<ViewSavedOrdersScreen>{
               ),
             );
           }),
+          //allowing the user to edit or delete a saved order
+          const Divider(
+            color: Color(0xFFDA291C),
+            thickness: 1,
+            indent: 15,
+            endIndent: 15,
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              TextButton.icon(
+                onPressed: () {
+                  editOrder(order);
+                },
+                icon: const Icon(Icons.edit_outlined),
+                label: const Text('Edit Order'),
+                style: TextButton.styleFrom(
+                  backgroundColor: const Color(0xFFDA291C),
+                  foregroundColor: Colors.white,
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () {
+                  deleteOrder(order);
+                },
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('Delete Order'),
+                style: TextButton.styleFrom(
+                  foregroundColor: const Color(0xFFDA291C),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 10),
         ],
       ),
     );
   }
-
 
 @override
 Widget build(BuildContext context) {

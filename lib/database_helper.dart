@@ -173,6 +173,65 @@ class DatabaseHelper {
     );
   }
 
+  //updating an existing order plan and its selected menu items
+  Future<void> updateSavedOrder(
+      int orderID,
+      String date,
+      double targetCost,
+      List<Map<String, dynamic>> selectedMenuItems,
+      ) async {
+    final db = await database;
+
+    await db.transaction((txn) async {
+
+      //updating the existing order's date and target cost
+      final updatedRows = await txn.update(
+        'orderTarget',
+        {
+          'date': date,
+          'targetCost': targetCost,
+        },
+        where: 'id = ?',
+        whereArgs: [orderID],
+      );
+
+      if (updatedRows == 0) {
+        throw StateError('Order plan not found');
+      }
+
+      //removing the previously selected menu items
+      await txn.delete(
+        'fullOrder',
+        where: 'orderID = ?',
+        whereArgs: [orderID],
+      );
+
+      //saving the updated selection of menu items
+      for (final item in selectedMenuItems) {
+        await txn.insert(
+          'fullOrder',
+          {
+            'orderID': orderID,
+            'itemID': item['id'],
+            'itemName': item['name'],
+            'itemCost': item['price'],
+          },
+        );
+      }
+    });
+  }
+
+  //deleting an existing order plan
+  Future<int> deleteSavedOrder(int orderID) async {
+    final db = await database;
+
+    return await db.delete(
+      'orderTarget',
+      where: 'id = ?',
+      whereArgs: [orderID],
+    );
+  }
+
   //populating the menu table with 20 food items
   Future<void> seededMenu(Database db) async {
     final menuItems = [
